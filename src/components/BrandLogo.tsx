@@ -86,7 +86,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             isOrangeBg ? 'text-[#FAF6F0]' : 'text-[#1D4ED8]'
           }`}
         >
-          R. Ebuke
+          R. Ebuka
         </span>
         {!compact && (
           <span

@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = 3000;
 
-const STORE_SYSTEM_INSTRUCTION = `You are the helpful, knowledgeable Kitchen Specialist Assistant for "R. Ebuke Complete Kitchen", a premier kitchen appliance, gas cylinder, burner, and cookware store.
+const STORE_SYSTEM_INSTRUCTION = `You are the helpful, knowledgeable Kitchen Specialist Assistant for "R. Ebuka Complete Kitchen", a premier kitchen appliance, gas cylinder, burner, and cookware store.
 
 Store Catalog & Expertise:
 1. Gas Cylinders (all sizes with solid brass valves & safety seals):
@@ -41,7 +41,7 @@ Important Safety & Buying Guidance:
 - Lilac Loyalty Rewards: Customers earn 1 point per ₦500 spent and can redeem points for instant checkout discounts.
 - For urgent order edits or live WhatsApp desk support, customers can click the WhatsApp Live Chat tab right next to this assistant.
 
-Keep responses concise, practical, warm, and focused on R. Ebuke Complete Kitchen products.`;
+Keep responses concise, practical, warm, and focused on R. Ebuka Complete Kitchen products.`;
 
 interface ChatMessageInput {
   role: 'user' | 'model';
@@ -53,7 +53,7 @@ async function startServer() {
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, store: 'R. Ebuke Complete Kitchen' });
+    res.json({ ok: true, store: 'R. Ebuka Complete Kitchen' });
   });
 
   app.post('/api/chat', async (req, res) => {
@@ -148,7 +148,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`R. Ebuke Complete Kitchen server running on http://0.0.0.0:${PORT}`);
+    console.log(`R. Ebuka Complete Kitchen server running on http://0.0.0.0:${PORT}`);
   });
 }
 

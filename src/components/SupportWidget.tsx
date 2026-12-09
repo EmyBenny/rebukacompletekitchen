@@ -21,13 +21,13 @@ export const SupportWidget: React.FC = () => {
     {
       id: 'welcome',
       role: 'model',
-      text: 'Welcome to R. Ebuke Complete Kitchen! Ask me about gas cylinder sizes (3kg–50kg), domestic or industrial burners, cookware bundles, or today’s daily deals.',
+      text: 'Welcome to R. Ebuka Complete Kitchen! Ask me about gas cylinder sizes (3kg–50kg), domestic or industrial burners, cookware bundles, or today’s daily deals.',
     },
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [waDraft, setWaDraft] = useState(
-    'Hello R. Ebuke Complete Kitchen, I would like assistance with choosing a gas cylinder and burner.'
+    'Hello R. Ebuka Complete Kitchen, I would like assistance with choosing a gas cylinder and burner.'
   );
   const [waSentPreview, setWaSentPreview] = useState<string | null>(null);
 
@@ -93,7 +93,7 @@ export const SupportWidget: React.FC = () => {
           {/* Header */}
           <div className="bg-[#1F1915] text-white px-4 py-3.5 flex items-center justify-between">
             <div>
-              <p className="font-display text-sm font-bold">R. Ebuke Support Desk</p>
+              <p className="font-display text-sm font-bold">R. Ebuka Support Desk</p>
               <p className="text-[11px] text-[#E5DAC9]">AI Kitchen Specialist & WhatsApp</p>
             </div>
             <button
@@ -205,7 +205,7 @@ export const SupportWidget: React.FC = () => {
             <div className="p-4 space-y-4 bg-[#FAF6F0]/60">
               <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5">
                 <p className="text-xs font-bold text-[#065F46]">
-                  R. Ebuke WhatsApp Order & Gas Safety Desk
+                  R. Ebuka WhatsApp Order & Gas Safety Desk
                 </p>
                 <p className="mt-1 text-[11px] text-[#047857]">
                   Connect directly with a live kitchen sales engineer for bulk catering quotes, cylinder swaps, or express dispatch updates.

@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
               Something went wrong
             </h2>
             <p className="mt-2 text-sm text-[#63584E] break-words">
-              {this.state.errorMessage || 'An unexpected error occurred while loading R. Ebuke Complete Kitchen.'}
+              {this.state.errorMessage || 'An unexpected error occurred while loading R. Ebuka Complete Kitchen.'}
             </p>
             <button
               type="button"

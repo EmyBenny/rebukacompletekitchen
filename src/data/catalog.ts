@@ -1,6 +1,6 @@
 import { CategoryId, CurrencyCode, Product, ProductReview } from '../types';
 
-export const STORE_NAME = 'R. Ebuke Complete Kitchen';
+export const STORE_NAME = 'R. Ebuka Complete Kitchen';
 export const WHATSAPP_NUMBER = '2348003285300';
 
 export const CATEGORIES: Array<{
@@ -23,7 +23,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'cyl-pro-lpg',
     name: 'Pro-Safe Steel LPG Gas Cylinder',
-    brand: 'Ebuke GasTech',
+    brand: 'Ebuka GasTech',
     category: 'cylinders',
     categoryLabel: 'Gas Cylinders',
     shortSpec: 'Solid Brass Valve · Pressure Tested',
@@ -77,7 +77,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'brn-cast-ind',
     name: 'Heavy-Duty Cast Iron Commercial Burner',
-    brand: 'Ebuke ProHeat',
+    brand: 'Ebuka ProHeat',
     category: 'burners',
     categoryLabel: 'Burners & Stoves',
     shortSpec: 'High-Pressure · Braided Hose Ready',
@@ -127,7 +127,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'cook-set-12',
     name: 'Heritage Stainless & Ceramic Cookware Set',
-    brand: 'Ebuke Heritage',
+    brand: 'Ebuka Heritage',
     category: 'cookware',
     categoryLabel: 'Cookware & Pots',
     shortSpec: 'Tri-Ply Base · Copper Accents',
@@ -153,7 +153,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'brn-standing-4',
     name: 'Complete 4-Burner Gas Cooker & Oven',
-    brand: 'Ebuke MasterChef',
+    brand: 'Ebuka MasterChef',
     category: 'burners',
     categoryLabel: 'Burners & Stoves',
     shortSpec: 'Built-In Oven · Auto Ignition',
@@ -201,7 +201,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'cyl-composite-lite',
     name: 'FeatherLite Composite LPG Cylinder',
-    brand: 'Ebuke GasTech',
+    brand: 'Ebuka GasTech',
     category: 'cylinders',
     categoryLabel: 'Gas Cylinders',
     shortSpec: 'Rust-Proof · Visible Gas Level',
@@ -224,7 +224,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'saf-reg-kit',
     name: 'Solid Brass Regulator & Braided Hose Kit',
-    brand: 'Ebuke SafetyPro',
+    brand: 'Ebuka SafetyPro',
     category: 'safety',
     categoryLabel: 'Regulators & Safety',
     shortSpec: 'Pressure Gauge · Anti-Leak Valve',
@@ -262,7 +262,7 @@ export const PRODUCTS: Product[] = [
     highlights: [
       '304 food-grade stainless steel inner kettle wall',
       '700W-900W rapid microwave cavity with glass turntable',
-      '1-year R. Ebuke Complete Kitchen warranty',
+      '1-year R. Ebuka Complete Kitchen warranty',
     ],
     variants: [
       { id: 'kettle', label: '1.7L Steel Kettle', specDetail: '1.7L · 2200W Fast Boil', priceNgn: 24500, originalPriceNgn: 29000, stockCount: 38 },
@@ -273,7 +273,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'brn-table-ss',
     name: 'Brushed Steel Auto-Ignition Tabletop Burner',
-    brand: 'Ebuke Flame',
+    brand: 'Ebuka Flame',
     category: 'burners',
     categoryLabel: 'Burners & Stoves',
     shortSpec: 'Compact Steel · Easy Wipe',
@@ -297,7 +297,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'cook-pressure-8',
     name: 'RapidSeal Tri-Ply Pressure Cooker',
-    brand: 'Ebuke Heritage',
+    brand: 'Ebuka Heritage',
     category: 'cookware',
     categoryLabel: 'Cookware & Pots',
     shortSpec: 'Triple Safety Lock · Fast Tenderizing',

@@ -347,7 +347,7 @@ export default function App() {
   const handleSignIn = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
-      showToast('Welcome to R. Ebuke Complete Kitchen!');
+      showToast('Welcome to R. Ebuka Complete Kitchen!');
     } catch (error) {
       console.error('Sign in failed:', error);
       showToast('Sign-in was cancelled or blocked. Please allow popups and try again.');
@@ -507,7 +507,7 @@ export default function App() {
       pointsEarned,
       pointsRedeemed,
       status: 'confirmed',
-      statusNote: 'Order received by R. Ebuke Complete Kitchen dispatch desk.',
+      statusNote: 'Order received by R. Ebuka Complete Kitchen dispatch desk.',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -1047,7 +1047,7 @@ export default function App() {
                   <div className="lg:col-span-7 relative rounded-[28px] overflow-hidden border border-[#EAE1D3] min-h-[260px] sm:min-h-[320px]">
                     <img
                       src={HERO_BANNER_IMAGE}
-                      alt="R. Ebuke Complete Kitchen appliances, 4-burner gas stove, LPG cylinder, and digital air fryer"
+                      alt="R. Ebuka Complete Kitchen appliances, 4-burner gas stove, LPG cylinder, and digital air fryer"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover lg:h-full"
                     />

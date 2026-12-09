@@ -54,7 +54,7 @@ export const LoyaltyRewardsView: React.FC<LoyaltyRewardsViewProps> = ({
         <div className="space-y-2 max-w-xl">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#E9D5FF]">
             <Crown className="h-4 w-4 text-[#C084FC]" />
-            R. Ebuke Lilac Rewards Program · {tier}
+            R. Ebuka Lilac Rewards Program · {tier}
           </div>
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-balance">
             Cook Smarter, Earn Points on Every Cylinder & Appliance

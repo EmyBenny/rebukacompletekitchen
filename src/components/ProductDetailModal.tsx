@@ -69,7 +69,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       : product.rating.toFixed(1);
 
   const handleShare = async () => {
-    const shareText = `${product.name} (${activeVariant.label}) at R. Ebuke Complete Kitchen — ${formatPrice(activeVariant.priceNgn, currency)}`;
+    const shareText = `${product.name} (${activeVariant.label}) at R. Ebuka Complete Kitchen — ${formatPrice(activeVariant.priceNgn, currency)}`;
     try {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareText);
@@ -352,7 +352,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Verified Customer Reviews
               </h3>
               <p className="text-xs text-[#63584E]">
-                Real kitchen feedback stored live for R. Ebuke Complete Kitchen shoppers
+                Real kitchen feedback stored live for R. Ebuka Complete Kitchen shoppers
               </p>
             </div>
             <button

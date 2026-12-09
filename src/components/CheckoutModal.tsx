@@ -115,7 +115,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 Fast & Secure Checkout
               </h2>
               <p className="text-xs text-[#63584E]">
-                R. Ebuke Complete Kitchen · Encrypted Order Processing
+                R. Ebuka Complete Kitchen · Encrypted Order Processing
               </p>
             </div>
           </div>
@@ -166,7 +166,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Adaora Ebuke"
+                  placeholder="Adaora Ebuka"
                   className="w-full rounded-xl border border-[#DFD5C7] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#1F1915] focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -272,7 +272,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
             {paymentMethod === 'transfer' && (
               <div className="rounded-xl bg-[#EFF6FF] p-3.5 border border-[#BFDBFE] text-xs text-[#1E3A8A]">
-                Instant Transfer Account: <span className="font-mono font-bold">0128492014</span> · R. Ebuke Kitchen Ltd (Confirmed automatically on checkout).
+                Instant Transfer Account: <span className="font-mono font-bold">0128492014</span> · R. Ebuka Kitchen Ltd (Confirmed automatically on checkout).
               </div>
             )}
 
