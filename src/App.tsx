@@ -239,6 +239,10 @@ export default function App() {
       items.sort((a, b) => b.createdAtMs - a.createdAtMs);
       setLiveReviews(items);
     } catch (error) {
+      if (error instanceof Error && error.message.includes('offline')) {
+        console.warn('Reviews will sync once Firestore connection is restored.');
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, 'reviews');
     }
   };
