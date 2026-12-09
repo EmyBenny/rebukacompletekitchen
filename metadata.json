@@ -1,0 +1,6 @@
+{
+  "name": "R. Ebuke Complete Kitchen",
+  "description": "Complete kitchen appliances, LPG gas cylinders of all sizes, domestic and commercial burners, cookware sets, daily kitchen deals, real-time order tracking, loyalty rewards, and AI & WhatsApp support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
