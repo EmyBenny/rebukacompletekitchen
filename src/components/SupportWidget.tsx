@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { MessageCircle, Send, X, Bot, PhoneCall, ExternalLink } from 'lucide-react';
-import { WHATSAPP_NUMBER } from '../data/catalog';
+import { STORE_PHONE_DISPLAY, WHATSAPP_NUMBER } from '../data/catalog';
 
 interface ChatMsg {
   id: string;
@@ -87,14 +88,24 @@ export const SupportWidget: React.FC = () => {
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waDraft)}`;
 
   return (
-    <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40">
+    <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 no-print">
+      <AnimatePresence mode="wait">
       {open ? (
-        <div className="w-[330px] sm:w-[370px] rounded-[24px] bg-white shadow-2xl border border-[#DFD5C7] overflow-hidden flex flex-col max-h-[500px]">
+        <motion.div
+          key="support-panel"
+          initial={{ opacity: 0, y: 18, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 14, scale: 0.94 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+          className="w-[330px] sm:w-[370px] rounded-[24px] bg-white shadow-2xl border border-[#DFD5C7] overflow-hidden flex flex-col max-h-[500px]"
+        >
           {/* Header */}
           <div className="bg-[#1F1915] text-white px-4 py-3.5 flex items-center justify-between">
             <div>
               <p className="font-display text-sm font-bold">R. Ebuka Support Desk</p>
-              <p className="text-[11px] text-[#E5DAC9]">AI Kitchen Specialist & WhatsApp</p>
+              <p className="text-[11px] text-[#E5DAC9]">
+                AI Kitchen Specialist · WhatsApp {STORE_PHONE_DISPLAY}
+              </p>
             </div>
             <button
               type="button"
@@ -205,10 +216,10 @@ export const SupportWidget: React.FC = () => {
             <div className="p-4 space-y-4 bg-[#FAF6F0]/60">
               <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5">
                 <p className="text-xs font-bold text-[#065F46]">
-                  R. Ebuka WhatsApp Order & Gas Safety Desk
+                  R. Ebuka WhatsApp Order & Gas Safety Desk · {STORE_PHONE_DISPLAY}
                 </p>
                 <p className="mt-1 text-[11px] text-[#047857]">
-                  Connect directly with a live kitchen sales engineer for bulk catering quotes, cylinder swaps, or express dispatch updates.
+                  Chat or call <span className="font-mono font-bold">{STORE_PHONE_DISPLAY}</span> directly to speak with a live kitchen sales engineer for bulk catering quotes, cylinder swaps, or express dispatch updates.
                 </p>
               </div>
 
@@ -226,7 +237,7 @@ export const SupportWidget: React.FC = () => {
 
               {waSentPreview && (
                 <div className="rounded-xl bg-white border border-[#A7F3D0] p-3 text-xs text-[#065F46]">
-                  Message queued for WhatsApp desk (+{WHATSAPP_NUMBER}): “{waSentPreview}”
+                  Message queued for WhatsApp desk ({STORE_PHONE_DISPLAY}): “{waSentPreview}”
                 </div>
               )}
 
@@ -239,40 +250,59 @@ export const SupportWidget: React.FC = () => {
                   className="w-full flex items-center justify-center gap-2 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold py-3 px-4 transition-colors"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  Open WhatsApp Live Chat
+                  Chat on WhatsApp ({STORE_PHONE_DISPLAY})
                   <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <a
+                  href={`tel:${STORE_PHONE_DISPLAY}`}
+                  className="w-full flex items-center justify-center gap-2 rounded-full bg-white border border-[#A7F3D0] hover:bg-[#ECFDF5] text-[#065F46] text-xs font-semibold py-2.5 px-4 transition-colors"
+                >
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  Call Store Desk: {STORE_PHONE_DISPLAY}
                 </a>
               </div>
             </div>
           )}
-        </div>
+        </motion.div>
       ) : (
-        <div className="flex items-center gap-2">
-          <button
+        <motion.div
+          key="support-buttons"
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.9 }}
+          transition={{ duration: 0.18 }}
+          className="flex items-center gap-2"
+        >
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.07 }}
+            whileTap={{ scale: 0.93 }}
             onClick={() => {
               setTab('whatsapp');
               setOpen(true);
             }}
             aria-label="Open WhatsApp Live Chat"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#15803D] hover:bg-[#166534] text-white shadow-lg transition-transform hover:scale-105"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#15803D] hover:bg-[#166534] text-white shadow-lg"
           >
             <PhoneCall className="h-5 w-5" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.04, y: -1 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => {
               setTab('ai');
               setOpen(true);
             }}
-            className="flex items-center gap-2 rounded-full bg-[#1F1915] hover:bg-[#342B24] text-white text-xs font-semibold px-4 py-3 shadow-lg transition-transform hover:scale-105 whitespace-nowrap"
+            className="flex items-center gap-2 rounded-full bg-[#1F1915] hover:bg-[#342B24] text-white text-xs font-semibold px-4 py-3 shadow-lg whitespace-nowrap"
           >
             <MessageCircle className="h-4 w-4 text-[#F97316]" />
             <span className="hidden sm:inline">Kitchen Chat & Support</span>
             <span className="sm:hidden">Support</span>
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 };

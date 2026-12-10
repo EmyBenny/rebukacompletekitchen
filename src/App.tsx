@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Search,
   ShoppingCart,
@@ -19,10 +20,11 @@ import {
   LogOut,
   CheckCircle2,
   Package,
+  Menu,
 } from 'lucide-react';
 import {
   onAuthStateChanged,
-  signInWithPopup,
+  sendEmailVerification,
   signOut,
   User,
 } from 'firebase/auth';
@@ -44,17 +46,18 @@ import {
 import {
   auth,
   db,
-  googleProvider,
   handleFirestoreError,
   OperationType,
   testConnection,
 } from './lib/firebase';
 import {
+  ADMIN_EMAIL,
   CATEGORIES,
   HERO_BANNER_IMAGE,
   PRODUCTS,
   SEEDED_REVIEWS,
   STORE_NAME,
+  STORE_PHONE_DISPLAY,
   formatPrice,
   getDiscountPct,
 } from './data/catalog';
@@ -82,6 +85,9 @@ import { OrderTrackingView } from './components/OrderTrackingView';
 import { LoyaltyRewardsView } from './components/LoyaltyRewardsView';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { SupportWidget } from './components/SupportWidget';
+import { AdminPortalView, AdminTab } from './components/AdminPortalView';
+import { AuthModal } from './components/AuthModal';
+import { Sidebar } from './components/Sidebar';
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -89,14 +95,32 @@ function toMillis(val: unknown): number {
   return Date.now();
 }
 
+function isInventoryPortalPath(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  return clean === '/inventoryportal' || clean.startsWith('/inventoryportal/');
+}
+
+function getInitialAdminTabFromPath(pathname: string): AdminTab {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  if (clean.endsWith('/pos')) return 'pos';
+  if (clean.endsWith('/orders')) return 'orders';
+  if (clean.endsWith('/ledger') || clean.endsWith('/receipts')) return 'ledger';
+  return 'inventory';
+}
+
 export default function App() {
-  const [section, setSection] = useState<MainSection>('home');
+  const [section, setSection] = useState<MainSection>(() =>
+    typeof window !== 'undefined' && isInventoryPortalPath(window.location.pathname)
+      ? 'admin'
+      : 'home'
+  );
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currency, setCurrency] = useState<CurrencyCode>('NGN');
 
   // Auth & Profile state
   const [authReady, setAuthReady] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
@@ -112,13 +136,19 @@ export default function App() {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [liveReviews, setLiveReviews] = useState<ProductReview[]>([]);
+  const [cloudProducts, setCloudProducts] = useState<Product[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   // UI Overlays & feedback
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminTab>(() =>
+    typeof window !== 'undefined' ? getInitialAdminTabFromPath(window.location.pathname) : 'inventory'
+  );
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [redeemPoints, setRedeemPoints] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [browserPushGranted, setBrowserPushGranted] = useState<boolean>(
@@ -155,6 +185,40 @@ export default function App() {
   useEffect(() => {
     testConnection();
   }, []);
+
+  // Sync URL pathname between "/" (Front Store) and "/inventoryportal" (Inventory Portal)
+  const navigateToSection = (nextSection: MainSection) => {
+    setSection(nextSection);
+    if (typeof window !== 'undefined') {
+      const targetPath = nextSection === 'admin' ? '/inventoryportal' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      if (isInventoryPortalPath(window.location.pathname)) {
+        setAdminInitialTab(getInitialAdminTabFromPath(window.location.pathname));
+        setSection('admin');
+      } else {
+        setSection((prev) => (prev === 'admin' ? 'home' : prev));
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title =
+        section === 'admin'
+          ? 'Inventory Portal — R. Ebuka Complete Kitchen'
+          : 'R. Ebuka Complete Kitchen — Appliances, Cylinders & Burners';
+    }
+  }, [section]);
 
   // Auth listener & user profile bootstrap
   useEffect(() => {
@@ -247,8 +311,45 @@ export default function App() {
     }
   };
 
+  // Live Inventory Loader (one-time bounded getDocs, synced on admin edits)
+  const loadInventory = async () => {
+    const invQuery = query(collection(db, 'inventory'), limit(60));
+    try {
+      const snapshot = await getDocs(invQuery);
+      const items: Product[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id || d.id),
+          name: String(data.name || ''),
+          brand: String(data.brand || 'R. Ebuka'),
+          category: (data.category as Product['category']) || 'appliances',
+          categoryLabel: String(data.categoryLabel || 'Kitchen Gear'),
+          shortSpec: String(data.shortSpec || ''),
+          description: String(data.description || ''),
+          image: data.image ? String(data.image) : undefined,
+          visualType: data.visualType ? (data.visualType as Product['visualType']) : undefined,
+          isDailyDeal: Boolean(data.isDailyDeal),
+          isBestSeller: Boolean(data.isBestSeller),
+          rating: Number(data.rating || 4.8),
+          reviewCount: Number(data.reviewCount || 0),
+          variantGroupLabel: String(data.variantGroupLabel || 'Option'),
+          variants: Array.isArray(data.variants) ? data.variants : [],
+          highlights: Array.isArray(data.highlights) ? data.highlights : [],
+        };
+      });
+      setCloudProducts(items.filter((p) => p.variants.length > 0));
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('offline')) {
+        console.warn('Inventory will sync once Firestore connection is restored.');
+        return;
+      }
+      handleFirestoreError(error, OperationType.LIST, 'inventory');
+    }
+  };
+
   useEffect(() => {
     loadPublicReviews();
+    loadInventory();
   }, []);
 
   // Authenticated User Profile, Orders, Wishlist, and Notifications Real-Time Listeners
@@ -348,13 +449,17 @@ export default function App() {
     };
   }, [authReady, uid]);
 
-  const handleSignIn = async () => {
+  const handleSignIn = () => {
+    setAuthModalOpen(true);
+  };
+
+  const handleResendVerification = async () => {
+    if (!user) return;
     try {
-      await signInWithPopup(auth, googleProvider);
-      showToast('Welcome to R. Ebuka Complete Kitchen!');
-    } catch (error) {
-      console.error('Sign in failed:', error);
-      showToast('Sign-in was cancelled or blocked. Please allow popups and try again.');
+      await sendEmailVerification(user);
+      showToast(`Verification link sent to ${user.email}`);
+    } catch {
+      showToast('Verification email recently sent. Check your inbox or sign in with Google.');
     }
   };
 
@@ -365,7 +470,7 @@ export default function App() {
 
   const handleToggleWishlist = async (productId: string) => {
     if (!user) {
-      await handleSignIn();
+      handleSignIn();
       return;
     }
     const path = `users/${user.uid}/wishlist/${productId}`;
@@ -671,11 +776,26 @@ export default function App() {
     );
   };
 
+  const isAdmin = Boolean(user && user.email === ADMIN_EMAIL && user.emailVerified);
+
+  const cloudProductIds = useMemo(
+    () => cloudProducts.map((p) => p.id),
+    [cloudProducts]
+  );
+
+  const products = useMemo(() => {
+    const cloudMap = new Map(cloudProducts.map((p) => [p.id, p]));
+    const mergedDefaults = PRODUCTS.map((p) => cloudMap.get(p.id) ?? p);
+    const defaultIds = new Set(PRODUCTS.map((p) => p.id));
+    const customAdded = cloudProducts.filter((p) => !defaultIds.has(p.id));
+    return [...customAdded, ...mergedDefaults];
+  }, [cloudProducts]);
+
   const allReviews = useMemo(() => [...liveReviews, ...SEEDED_REVIEWS], [liveReviews]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return PRODUCTS.filter((p) => {
+    return products.filter((p) => {
       const matchesCat = selectedCategory === 'all' || p.category === selectedCategory;
       const matchesSection = section === 'deals' ? Boolean(p.isDailyDeal) : true;
       const matchesQuery =
@@ -686,9 +806,9 @@ export default function App() {
         p.variants.some((v) => v.label.toLowerCase().includes(q));
       return matchesCat && matchesSection && matchesQuery;
     });
-  }, [selectedCategory, searchQuery, section]);
+  }, [products, selectedCategory, searchQuery, section]);
 
-  const dailyDeals = useMemo(() => PRODUCTS.filter((p) => p.isDailyDeal), []);
+  const dailyDeals = useMemo(() => products.filter((p) => p.isDailyDeal), [products]);
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   const unreadNotifCount = notifications.filter((n) => !n.read).length;
 
@@ -709,15 +829,23 @@ export default function App() {
     }
   };
 
-  const renderProductCard = (product: Product) => {
+  const renderProductCard = (product: Product, index = 0) => {
     const defaultVariant = product.variants[0];
     const discountPct = getDiscountPct(defaultVariant.priceNgn, defaultVariant.originalPriceNgn);
     const isWishlisted = wishlistIds.includes(product.id);
 
     return (
-      <article
+      <motion.article
         key={product.id}
-        className="group rounded-[24px] bg-white border border-[#EAE1D3] p-3 flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: 0.28,
+          delay: Math.min(index * 0.035, 0.22),
+          ease: [0.16, 1, 0.3, 1],
+        }}
+        whileHover={{ y: -5, transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] } }}
+        className="group rounded-[24px] bg-white border border-[#EAE1D3] p-3 flex flex-col justify-between transition-shadow duration-200 hover:shadow-lg"
       >
         <div>
           {/* Card Image Frame matching Screen 2 */}
@@ -732,11 +860,13 @@ export default function App() {
                 image={product.image}
                 visualType={product.visualType}
                 alt={product.name}
-                className="transition-transform duration-300 group-hover:scale-[1.03]"
+                className="transition-transform duration-300 group-hover:scale-[1.05]"
               />
             </button>
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.8 }}
+              whileHover={{ scale: 1.08 }}
               onClick={() => handleToggleWishlist(product.id)}
               aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
               className={`absolute top-2.5 right-2.5 h-8 w-8 rounded-full flex items-center justify-center transition-colors shadow-xs ${
@@ -746,7 +876,7 @@ export default function App() {
               }`}
             >
               <Heart className={`h-4 w-4 ${isWishlisted ? 'fill-current' : ''}`} />
-            </button>
+            </motion.button>
           </div>
 
           {/* Unboxed Metadata + Title matching Screen 2 */}
@@ -787,158 +917,189 @@ export default function App() {
               </p>
             )}
           </div>
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.88 }}
             onClick={() => handleAddToCart(product, defaultVariant, 1)}
             aria-label={`Quick add ${product.name} to cart`}
             className="h-10 w-10 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white flex items-center justify-center shrink-0 shadow-xs transition-colors"
           >
             <ShoppingCart className="h-4 w-4" />
-          </button>
+          </motion.button>
         </div>
-      </article>
+      </motion.article>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#1F1915] pb-20 md:pb-8 flex flex-col">
+    <MotionConfig reducedMotion="user">
+    <div className="min-h-screen bg-[#FAF6F0] text-[#1F1915] pb-16 md:pb-0 flex flex-col">
       {/* Top Bar (Orange Header with prominent smart Logo & Store Name) */}
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#EA580C] via-[#EA580C] to-[#F97316] border-b border-[#C2410C] shadow-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4 md:gap-8">
-          {/* Zone 1: Brand Logo & Name */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#EA580C] via-[#EA580C] to-[#F97316] border-b border-[#C2410C] shadow-sm no-print">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* Left: Brand Logo & Name Only */}
           <BrandLogo
             variant="onOrange"
             onClick={() => {
-              setSection('home');
+              navigateToSection('home');
               setSelectedCategory('all');
             }}
           />
 
-          {/* Zone 2: Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#FAF6F0]/90">
-            {[
-              { id: 'home' as const, label: 'Home' },
-              { id: 'catalog' as const, label: 'All Kitchen' },
-              { id: 'deals' as const, label: 'Daily Deals' },
-              { id: 'tracking' as const, label: 'Track Order' },
-              { id: 'rewards' as const, label: 'Rewards' },
-            ].map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => setSection(link.id)}
-                className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors border-b-2 ${
-                  section === link.id
-                    ? 'text-white font-bold border-[#FAF6F0]'
-                    : 'border-transparent hover:text-white'
-                }`}
-              >
-                {link.label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Zone 3: Actions (Currency, Notifications, Cart, Account) */}
+          {/* Right: Notification Bell, Cart, and Collapsible Sidebar Trigger on far right */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
+            <motion.button
               type="button"
-              onClick={() => setCurrency((c) => (c === 'NGN' ? 'USD' : 'NGN'))}
-              aria-label="Switch currency"
-              className="hidden sm:inline-flex items-center rounded-full bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 text-xs font-bold text-white transition-colors whitespace-nowrap"
-            >
-              {currency === 'NGN' ? '₦ NGN' : '$ USD'}
-            </button>
-
-            <button
-              type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.92 }}
               onClick={() => setNotificationsOpen(true)}
               aria-label="Open push notifications"
               className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white transition-colors"
             >
               <Bell className="h-4 w-4" />
               {unreadNotifCount > 0 && (
-                <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <motion.span
+                  key={unreadNotifCount}
+                  initial={{ scale: 1.35 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                >
                   {unreadNotifCount}
-                </span>
+                </motion.span>
               )}
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() => setCartOpen(true)}
               aria-label="Open shopping cart"
               className="relative flex h-10 items-center gap-1.5 rounded-full bg-[#FAF6F0] hover:bg-white text-[#1D4ED8] px-3.5 text-xs font-bold transition-colors whitespace-nowrap shadow-xs"
             >
               <ShoppingCart className="h-4 w-4" />
               <span className="hidden sm:inline">Cart</span>
-              <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-[#EA580C] text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
+              <motion.span
+                key={cartCount}
+                initial={{ scale: 1.35 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 450, damping: 22 }}
+                className="h-5 min-w-[20px] px-1.5 rounded-full bg-[#EA580C] text-white text-[11px] font-bold flex items-center justify-center tabular-nums"
+              >
                 {cartCount}
-              </span>
-            </button>
+              </motion.span>
+            </motion.button>
 
-            {user ? (
-              <button
-                type="button"
-                onClick={() => setSection('profile')}
-                aria-label="Open profile"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#9333EA] border-2 border-[#FAF6F0] text-white font-bold text-xs shrink-0 shadow-xs"
-              >
-                {(profile?.displayName || user.displayName || 'U').slice(0, 2).toUpperCase()}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSignIn}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold px-4 py-2.5 transition-colors whitespace-nowrap shadow-xs"
-              >
-                <UserIcon className="h-3.5 w-3.5" />
-                Sign In
-              </button>
-            )}
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation sidebar"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white transition-colors shrink-0"
+            >
+              <Menu className="h-5 w-5" />
+            </motion.button>
           </div>
         </div>
       </header>
 
+      {/* Collapsible Blue Sidebar Drawer (Desktop & Mobile) */}
+      <Sidebar
+        open={sidebarOpen}
+        section={section}
+        adminTab={adminInitialTab}
+        pendingOrdersCount={pendingOrdersCount}
+        selectedCategory={selectedCategory}
+        currency={currency}
+        isSignedIn={Boolean(user)}
+        profile={profile}
+        onClose={() => setSidebarOpen(false)}
+        onSelectSection={(nextSection) => {
+          if (nextSection === 'admin') {
+            setAdminInitialTab('inventory');
+          }
+          navigateToSection(nextSection);
+        }}
+        onSelectAdminTab={(tab) => {
+          setAdminInitialTab(tab);
+          navigateToSection('admin');
+        }}
+        onSelectCategory={(categoryId) => {
+          setSelectedCategory(categoryId);
+          if (section !== 'home' && section !== 'catalog') {
+            setSection('catalog');
+          }
+        }}
+        onToggleCurrency={() => setCurrency((c) => (c === 'NGN' ? 'USD' : 'NGN'))}
+        onRequireSignIn={handleSignIn}
+      />
+
       {/* Main Content */}
       <main className="flex-1">
-        {/* Search & Quick Category Strip matching Screen 2 */}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 pb-2">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSection('catalog')}
-              aria-label="Browse all categories"
-              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white border border-[#EAE1D3] text-[#1F1915] hover:border-[#EA580C] shrink-0 transition-colors"
-            >
-              <LayoutGrid className="h-5 w-5" />
-            </button>
-            <div className="relative flex-1">
-              <Search className="h-4 w-4 text-[#8C7F72] absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (section !== 'home' && section !== 'catalog' && section !== 'deals') {
-                    setSection('catalog');
-                  }
-                }}
-                placeholder="Search cylinders (3kg–50kg), burners, air fryers, cookware..."
-                className="w-full rounded-full bg-white border border-[#EAE1D3] pl-11 pr-4 py-2.5 text-sm text-[#1F1915] placeholder:text-[#8C7F72] focus:outline-none focus:border-[#EA580C]"
-              />
+        {/* Search & Quick Category Strip matching Screen 2 (hidden in Admin Portal) */}
+        {section !== 'admin' && (
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 pb-2">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSection('catalog')}
+                aria-label="Browse all categories"
+                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white border border-[#EAE1D3] text-[#1F1915] hover:border-[#EA580C] shrink-0 transition-colors"
+              >
+                <LayoutGrid className="h-5 w-5" />
+              </button>
+              <div className="relative flex-1">
+                <Search className="h-4 w-4 text-[#8C7F72] absolute left-4 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (section !== 'home' && section !== 'catalog' && section !== 'deals') {
+                      setSection('catalog');
+                    }
+                  }}
+                  placeholder="Search cylinders (3kg–50kg), burners, air fryers, cookware..."
+                  className="w-full rounded-full bg-white border border-[#EAE1D3] pl-11 pr-4 py-2.5 text-sm text-[#1F1915] placeholder:text-[#8C7F72] focus:outline-none focus:border-[#EA580C]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSection('rewards')}
+                className="hidden md:flex items-center gap-2 rounded-full bg-[#F3E8FF] border border-[#E9D5FF] px-4 py-2.5 text-xs font-bold text-[#6B21A8] whitespace-nowrap shrink-0 hover:bg-[#E9D5FF] transition-colors"
+              >
+                <Crown className="h-4 w-4 text-[#9333EA]" />
+                {profile ? `${profile.loyaltyPoints.toLocaleString()} Lilac pts` : 'Lilac Rewards'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setSection('rewards')}
-              className="hidden md:flex items-center gap-2 rounded-full bg-[#F3E8FF] border border-[#E9D5FF] px-4 py-2.5 text-xs font-bold text-[#6B21A8] whitespace-nowrap shrink-0 hover:bg-[#E9D5FF] transition-colors"
-            >
-              <Crown className="h-4 w-4 text-[#9333EA]" />
-              {profile ? `${profile.loyaltyPoints.toLocaleString()} Lilac pts` : 'Lilac Rewards'}
-            </button>
           </div>
-        </div>
+        )}
 
-        {section === 'tracking' ? (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={section}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+        {section === 'admin' ? (
+          <AdminPortalView
+            user={user}
+            isAdmin={isAdmin}
+            products={products}
+            cloudProductIds={cloudProductIds}
+            currency={currency}
+            activeTab={adminInitialTab}
+            onPendingOrdersCountChange={setPendingOrdersCount}
+            onRequireSignIn={handleSignIn}
+            onReloadInventory={loadInventory}
+            onNotifyToast={showToast}
+            onExitPortal={() => navigateToSection('home')}
+          />
+        ) : section === 'tracking' ? (
           <OrderTrackingView
             orders={orders}
             currency={currency}
@@ -969,8 +1130,20 @@ export default function App() {
                 <p className="text-sm text-[#63584E]">
                   {user
                     ? `${user.email} · ${profile?.totalOrders ?? 0} orders · ${profile?.loyaltyPoints ?? 0} Lilac Points`
-                    : 'Sign in with Google to save your wishlist, track orders, and earn Lilac rewards.'}
+                    : 'Sign in with email & password or Google to save your wishlist, track orders, and earn Lilac rewards.'}
                 </p>
+                {user && !user.emailVerified && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#9333EA]">
+                    <span>Email verification pending.</span>
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      className="font-bold underline hover:text-[#6B21A8]"
+                    >
+                      Resend verification email
+                    </button>
+                  </div>
+                )}
               </div>
               {user ? (
                 <button
@@ -987,7 +1160,7 @@ export default function App() {
                   onClick={handleSignIn}
                   className="rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold px-5 py-2.5 transition-colors"
                 >
-                  Sign In with Google
+                  Sign In / Create Account
                 </button>
               )}
             </div>
@@ -1002,7 +1175,7 @@ export default function App() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {PRODUCTS.filter((p) => wishlistIds.includes(p.id)).map(renderProductCard)}
+                  {products.filter((p) => wishlistIds.includes(p.id)).map(renderProductCard)}
                 </div>
               )}
             </div>
@@ -1014,7 +1187,12 @@ export default function App() {
               <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 pb-6 space-y-5">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                   {/* Left: Editorial Hero matching Screen 1 */}
-                  <div className="lg:col-span-5 rounded-[28px] bg-white border border-[#EAE1D3] p-6 sm:p-8 flex flex-col justify-between">
+                  <motion.div
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+                    className="lg:col-span-5 rounded-[28px] bg-white border border-[#EAE1D3] p-6 sm:p-8 flex flex-col justify-between"
+                  >
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-[#EA580C]">
                         {STORE_NAME}
@@ -1028,32 +1206,41 @@ export default function App() {
                     </div>
 
                     <div className="mt-6 flex flex-wrap items-center gap-3">
-                      <button
+                      <motion.button
                         type="button"
+                        whileHover={{ scale: 1.03, y: -1 }}
+                        whileTap={{ scale: 0.97 }}
                         onClick={() => setSection('catalog')}
                         className="inline-flex items-center gap-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold px-6 py-3.5 text-sm transition-colors shadow-xs whitespace-nowrap"
                       >
                         Shop Now
                         <ArrowRight className="h-4 w-4" />
-                      </button>
-                      <button
+                      </motion.button>
+                      <motion.button
                         type="button"
+                        whileHover={{ scale: 1.03, y: -1 }}
+                        whileTap={{ scale: 0.97 }}
                         onClick={() => setSection('deals')}
                         className="inline-flex items-center gap-2 rounded-full bg-[#FAF6F0] hover:bg-[#F3ECE1] border border-[#DFD5C7] text-[#1F1915] font-semibold px-5 py-3.5 text-sm transition-colors whitespace-nowrap"
                       >
                         <Tag className="h-4 w-4 text-[#9333EA]" />
                         Daily Deals
-                      </button>
+                      </motion.button>
                     </div>
-                  </div>
+                  </motion.div>
 
                   {/* Right: Promo Banner Card matching Screen 2's Special Offer Banner */}
-                  <div className="lg:col-span-7 relative rounded-[28px] overflow-hidden border border-[#EAE1D3] min-h-[260px] sm:min-h-[320px]">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.42, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    className="group lg:col-span-7 relative rounded-[28px] overflow-hidden border border-[#EAE1D3] min-h-[260px] sm:min-h-[320px]"
+                  >
                     <img
                       src={HERO_BANNER_IMAGE}
                       alt="R. Ebuka Complete Kitchen appliances, 4-burner gas stove, LPG cylinder, and digital air fryer"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover lg:h-full"
+                      className="w-full h-full object-cover lg:h-full transition-transform duration-700 group-hover:scale-[1.03]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-r from-[#1F1915]/85 via-[#1F1915]/45 to-transparent flex flex-col justify-between p-6 sm:p-8 text-white">
                       <div>
@@ -1069,21 +1256,28 @@ export default function App() {
                       </div>
 
                       <div>
-                        <button
+                        <motion.button
                           type="button"
+                          whileHover={{ scale: 1.03, x: 2 }}
+                          whileTap={{ scale: 0.97 }}
                           onClick={() => setSection('deals')}
                           className="inline-flex items-center gap-2 rounded-full bg-white text-[#1F1915] hover:bg-[#FAF6F0] font-semibold px-5 py-2.5 text-xs sm:text-sm transition-colors"
                         >
                           Explore Daily Deals
                           <ArrowRight className="h-4 w-4" />
-                        </button>
+                        </motion.button>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
 
                 {/* 3-Column Trust Strip matching Screen 1 */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl bg-white border border-[#EAE1D3] p-4">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl bg-white border border-[#EAE1D3] p-4"
+                >
                   <div className="flex items-center gap-3 px-2">
                     <div className="h-10 w-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
                       <ShieldCheck className="h-5 w-5" />
@@ -1107,11 +1301,15 @@ export default function App() {
                       <Headphones className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#1F1915]">24/7 AI &amp; WhatsApp Support</p>
-                      <p className="text-[11px] text-[#63584E]">Instant sizing &amp; safety advice</p>
+                      <p className="text-xs font-bold text-[#1F1915]">
+                        WhatsApp &amp; Desk: {STORE_PHONE_DISPLAY}
+                      </p>
+                      <p className="text-[11px] text-[#63584E]">
+                        24/7 AI &amp; human cylinder safety advice
+                      </p>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               </section>
             )}
 
@@ -1137,14 +1335,16 @@ export default function App() {
                   const Icon = getCategoryIcon(cat.id);
                   const active = selectedCategory === cat.id;
                   return (
-                    <button
+                    <motion.button
                       key={cat.id}
                       type="button"
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.97 }}
                       onClick={() => {
                         setSelectedCategory(cat.id);
                         if (section === 'deals') setSection('catalog');
                       }}
-                      className={`shrink-0 flex items-center gap-3 rounded-2xl px-4 py-3 border transition-all text-left ${
+                      className={`shrink-0 flex items-center gap-3 rounded-2xl px-4 py-3 border transition-colors text-left ${
                         active
                           ? 'bg-[#1F1915] text-white border-[#1F1915] shadow-xs'
                           : 'bg-white text-[#1F1915] border-[#EAE1D3] hover:border-[#EA580C]'
@@ -1167,7 +1367,7 @@ export default function App() {
                           {cat.tagline}
                         </p>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -1248,53 +1448,62 @@ export default function App() {
             </section>
           </>
         )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Orange Footer Bar */}
-      <footer className="mt-10 bg-gradient-to-r from-[#EA580C] via-[#EA580C] to-[#F97316] border-t border-[#C2410C] py-4 px-4 sm:px-6 text-white">
-        <div className="mx-auto max-w-7xl flex items-center justify-between gap-4">
+      <footer className="mt-10 bg-gradient-to-r from-[#EA580C] via-[#EA580C] to-[#F97316] border-t border-[#C2410C] py-4 px-4 sm:px-6 text-white no-print">
+        <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs font-medium text-[#FAF6F0]">
-            Genuine Cylinders, Burners &amp; Appliances · Fast Dispatch &amp; Secure Payments
+            Genuine Cylinders, Burners &amp; Appliances · WhatsApp &amp; Call:{' '}
+            <span className="font-mono font-bold">{STORE_PHONE_DISPLAY}</span>
           </p>
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="rounded-full bg-white/15 hover:bg-white/25 border border-white/30 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            Back to Top
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.96 }}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="rounded-full bg-white/15 hover:bg-white/25 border border-white/30 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+            >
+              Back to Top
+            </motion.button>
+          </div>
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation Bar matching Screen 2 (<= 15% viewport height) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE1D3] px-2 py-1.5 grid grid-cols-5 items-center"
-      >
-        {[
-          { id: 'home' as const, label: 'Home', icon: LayoutGrid },
-          { id: 'deals' as const, label: 'Deals', icon: Tag },
-          { id: 'tracking' as const, label: 'Track', icon: Truck },
-          { id: 'rewards' as const, label: 'Rewards', icon: Crown },
-          { id: 'profile' as const, label: 'Profile', icon: UserIcon },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSection(item.id)}
-              className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors ${
-                active ? 'text-[#EA580C]' : 'text-[#63584E]'
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              <span className="mt-0.5 text-[10px] font-semibold">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile Bottom Navigation Bar matching Screen 2 (<= 15% viewport height, storefront only) */}
+      {section !== 'admin' && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE1D3] px-2 py-1.5 grid grid-cols-5 items-center no-print"
+        >
+          {[
+            { id: 'home' as const, label: 'Home', icon: LayoutGrid },
+            { id: 'deals' as const, label: 'Deals', icon: Tag },
+            { id: 'tracking' as const, label: 'Track', icon: Truck },
+            { id: 'rewards' as const, label: 'Rewards', icon: Crown },
+            { id: 'profile' as const, label: 'Profile', icon: UserIcon },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateToSection(item.id)}
+                className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors ${
+                  active ? 'text-[#EA580C]' : 'text-[#63584E]'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="mt-0.5 text-[10px] font-semibold">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Modals & Drawers */}
       {activeProduct && (
@@ -1350,19 +1559,33 @@ export default function App() {
         onClose={() => setNotificationsOpen(false)}
       />
 
-      {/* AI Chatbot + WhatsApp Live Chat */}
-      <SupportWidget />
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={showToast}
+      />
+
+      {/* AI Chatbot + WhatsApp Live Chat (front store) */}
+      {section !== 'admin' && <SupportWidget />}
 
       {/* Toast Feedback */}
-      {toastMsg && (
-        <div
-          role="status"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-[#1F1915] text-white px-5 py-2.5 text-xs font-semibold shadow-xl"
-        >
-          <CheckCircle2 className="h-4 w-4 text-[#F97316] shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMsg && (
+          <motion.div
+            key={toastMsg}
+            role="status"
+            initial={{ opacity: 0, y: -18, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -14, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+            className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-[#1F1915] text-white px-5 py-2.5 text-xs font-semibold shadow-xl"
+          >
+            <CheckCircle2 className="h-4 w-4 text-[#F97316] shrink-0" />
+            <span>{toastMsg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

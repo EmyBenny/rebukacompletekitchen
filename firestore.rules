@@ -84,7 +84,6 @@ service cloud.firestore {
         ]) &&
         data.orderCode is string && data.orderCode.size() >= 4 && data.orderCode.size() <= 24 && data.orderCode.matches('^[a-zA-Z0-9_\\-]+$') &&
         isValidId(data.userId) &&
-        data.userId == request.auth.uid &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
         data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30 &&
         data.deliveryAddress is string && data.deliveryAddress.size() >= 5 && data.deliveryAddress.size() <= 300 &&
@@ -126,7 +125,6 @@ service cloud.firestore {
       return data.keys().hasAll(['userId', 'title', 'body', 'type', 'read', 'createdAt']) &&
         data.keys().hasOnly(['userId', 'orderId', 'title', 'body', 'type', 'read', 'createdAt']) &&
         isValidId(data.userId) &&
-        data.userId == request.auth.uid &&
         (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 128)) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
         data.body is string && data.body.size() >= 1 && data.body.size() <= 300 &&
@@ -135,15 +133,79 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidInventoryProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'name', 'brand', 'category', 'categoryLabel', 'shortSpec', 'description',
+          'rating', 'reviewCount', 'variantGroupLabel', 'variants', 'highlights', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'brand', 'category', 'categoryLabel', 'shortSpec', 'description',
+          'image', 'visualType', 'isDailyDeal', 'isBestSeller', 'rating', 'reviewCount',
+          'variantGroupLabel', 'variants', 'highlights', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == productId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80 &&
+        data.category in ['cylinders', 'burners', 'appliances', 'cookware', 'safety'] &&
+        data.categoryLabel is string && data.categoryLabel.size() >= 2 && data.categoryLabel.size() <= 60 &&
+        data.shortSpec is string && data.shortSpec.size() >= 1 && data.shortSpec.size() <= 120 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1200 &&
+        (!('image' in data) || (data.image is string && data.image.size() <= 300)) &&
+        (!('visualType' in data) || (data.visualType is string && data.visualType.size() <= 40)) &&
+        (!('isDailyDeal' in data) || data.isDailyDeal is bool) &&
+        (!('isBestSeller' in data) || data.isBestSeller is bool) &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 1000000 &&
+        data.variantGroupLabel is string && data.variantGroupLabel.size() >= 1 && data.variantGroupLabel.size() <= 60 &&
+        data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 15 && data.variants[0] is map &&
+        data.highlights is list && data.highlights.size() <= 15 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPosSale(data) {
+      return data.keys().hasAll([
+          'receiptNumber', 'cashierUid', 'cashierName', 'customerName', 'customerPhone',
+          'paymentMethod', 'items', 'subtotal', 'discount', 'total', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'receiptNumber', 'cashierUid', 'cashierName', 'customerName', 'customerPhone',
+          'paymentMethod', 'items', 'subtotal', 'discount', 'total', 'amountTendered', 'changeDue',
+          'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.receiptNumber is string && data.receiptNumber.size() >= 4 && data.receiptNumber.size() <= 32 && data.receiptNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(data.cashierUid) &&
+        data.cashierName is string && data.cashierName.size() >= 1 && data.cashierName.size() <= 100 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.customerPhone is string && data.customerPhone.size() <= 30 &&
+        data.paymentMethod in ['cash', 'pos_card', 'transfer'] &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 && data.items[0] is map &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.discount is number && data.discount >= 0 &&
+        data.total is number && data.total >= 0 &&
+        (!('amountTendered' in data) || (data.amountTendered is number && data.amountTendered >= 0)) &&
+        (!('changeDue' in data) || (data.changeDue is number && data.changeDue >= 0)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isValidId(adminId) && isAdmin();
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerifiedUser() && isValidId(userId) && isOwner(userId) &&
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(userId) &&
+      allow update: if isSignedIn() && isValidId(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().email == existing().email &&
@@ -160,7 +222,7 @@ service cloud.firestore {
       match /wishlist/{productId} {
         allow get: if isValidId(userId) && isValidId(productId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
-        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(productId) &&
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(productId) &&
           isOwner(userId) &&
           isValidWishlistItem(incoming(), userId, productId) &&
           incoming().addedAt == request.time;
@@ -171,12 +233,13 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(orderId) &&
+      allow create: if isSignedIn() && isValidId(orderId) &&
         isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
         incoming().status == 'confirmed' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(orderId) &&
+      allow update: if isSignedIn() && isValidId(orderId) &&
         isValidOrder(incoming()) &&
         incoming().orderCode == existing().orderCode &&
         incoming().userId == existing().userId &&
@@ -201,7 +264,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if true;
-      allow create: if isVerifiedUser() && isValidId(reviewId) &&
+      allow create: if isSignedIn() && isValidId(reviewId) &&
         isValidReview(incoming()) &&
         incoming().createdAt == request.time;
       allow update: if false;
@@ -211,16 +274,49 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(notificationId) &&
+      allow create: if isSignedIn() && isValidId(notificationId) &&
         isValidNotification(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
         incoming().createdAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(notificationId) &&
+      allow update: if isSignedIn() && isValidId(notificationId) &&
         isValidNotification(incoming()) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
         existing().userId == request.auth.uid &&
         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
       allow delete: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /inventory/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(productId) &&
+        isValidInventoryProduct(incoming(), productId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) &&
+        isValidInventoryProduct(incoming(), productId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /posSales/{saleId} {
+      allow get: if isValidId(saleId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(saleId) &&
+        isValidPosSale(incoming()) &&
+        incoming().cashierUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(saleId) &&
+        isValidPosSale(incoming()) &&
+        incoming().receiptNumber == existing().receiptNumber &&
+        incoming().cashierUid == existing().cashierUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(saleId) && isAdmin();
     }
   }
 }

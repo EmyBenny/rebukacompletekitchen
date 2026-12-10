@@ -265,6 +265,82 @@
         }
       },
       "required": ["userId", "title", "body", "type", "read", "createdAt"]
+    },
+    "InventoryProduct": {
+      "title": "InventoryProduct",
+      "description": "Storefront & physical store inventory item with variants, pricing, and stock counts for R. Ebuka Complete Kitchen.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": ["cylinders", "burners", "appliances", "cookware", "safety"]
+        },
+        "categoryLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "shortSpec": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "visualType": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "isDailyDeal": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "variantGroupLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "variants": { "type": "array" },
+        "highlights": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "brand", "category", "categoryLabel", "shortSpec", "description",
+        "rating", "reviewCount", "variantGroupLabel", "variants", "highlights", "createdAt", "updatedAt"
+      ]
+    },
+    "PosSale": {
+      "title": "PosSale",
+      "description": "Physical store point-of-sale transaction and printable receipt record.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cashierUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cashierName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "pos_card", "transfer"]
+        },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "amountTendered": { "type": "number" },
+        "changeDue": { "type": "number" },
+        "note": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "receiptNumber", "cashierUid", "cashierName", "customerName", "customerPhone",
+        "paymentMethod", "items", "subtotal", "discount", "total", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -287,6 +363,14 @@
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/PushNotification" },
       "description": "Order status updates and deal alerts for individual customers."
+    },
+    "/inventory/{productId}": {
+      "schema": { "$ref": "#/entities/InventoryProduct" },
+      "description": "Live online storefront and physical shop inventory items, pricing, and variant stock."
+    },
+    "/posSales/{saleId}": {
+      "schema": { "$ref": "#/entities/PosSale" },
+      "description": "Physical store POS receipts and sales ledger."
     }
   }
 }

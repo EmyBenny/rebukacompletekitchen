@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { X, Minus, Plus, Trash2, ArrowRight, Gift, ShoppingBag } from 'lucide-react';
 import { CartItem, CurrencyCode } from '../types';
 import { formatPrice } from '../data/catalog';
@@ -29,8 +30,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onRemoveItem,
   onProceedCheckout,
 }) => {
-  if (!open) return null;
-
   const subtotal = items.reduce((sum, item) => sum + item.unitPriceNgn * item.quantity, 0);
   const maxRedeemableNgn = Math.min(Math.floor(subtotal * 0.25), loyaltyPoints * 10);
   const pointsDiscount = redeemPoints ? maxRedeemableNgn : 0;
@@ -38,13 +37,29 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const total = Math.max(0, subtotal - pointsDiscount + deliveryFee);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1F1915]/45 backdrop-blur-xs">
-      <div
-        className="w-full max-w-md bg-[#FAF6F0] h-full flex flex-col shadow-2xl border-l border-[#E8DFD1]"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Shopping Cart"
-      >
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <motion.button
+            type="button"
+            aria-label="Close cart backdrop"
+            onClick={onClose}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-[#1F1915]/45 backdrop-blur-xs"
+          />
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="relative z-10 w-full max-w-md bg-[#FAF6F0] h-full flex flex-col shadow-2xl border-l border-[#E8DFD1]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Shopping Cart"
+          >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#EAE1D3]">
           <div className="flex items-center gap-2.5">
@@ -210,7 +225,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </button>
           </div>
         )}
-      </div>
-    </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 };

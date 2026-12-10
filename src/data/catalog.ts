@@ -1,7 +1,10 @@
 import { CategoryId, CurrencyCode, Product, ProductReview } from '../types';
 
 export const STORE_NAME = 'R. Ebuka Complete Kitchen';
-export const WHATSAPP_NUMBER = '2348003285300';
+export const WHATSAPP_NUMBER = '2349015930573';
+export const STORE_PHONE_DISPLAY = '09015930573';
+export const STORE_ADDRESS = 'R. Ebuka Complete Kitchen Flagship Store';
+export const ADMIN_EMAIL = 'uzorbenny51@gmail.com';
 
 export const CATEGORIES: Array<{
   id: CategoryId;

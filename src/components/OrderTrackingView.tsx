@@ -70,14 +70,14 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({
             Real-Time Order Tracking
           </h2>
           <p className="mt-2 text-sm text-[#63584E] max-w-md mx-auto">
-            Sign in with Google to view live dispatch updates, cylinder valve safety checks, and instant push notifications for your orders.
+            Sign in with your email &amp; password or Google account to view live dispatch updates, cylinder valve safety checks, and instant push notifications for your orders.
           </p>
           <button
             type="button"
             onClick={onRequireSignIn}
             className="mt-6 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold px-6 py-3 text-sm transition-colors"
           >
-            Sign In to Track Orders
+            Sign In / Create Account
           </button>
         </div>
       </section>

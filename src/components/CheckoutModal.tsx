@@ -145,7 +145,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 onClick={onRequireSignIn}
                 className="rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold px-4 py-2 transition-colors whitespace-nowrap"
               >
-                Sign in with Google
+                Sign In / Create Account
               </button>
             </div>
           )}
@@ -272,7 +272,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
             {paymentMethod === 'transfer' && (
               <div className="rounded-xl bg-[#EFF6FF] p-3.5 border border-[#BFDBFE] text-xs text-[#1E3A8A]">
-                Instant Transfer Account: <span className="font-mono font-bold">0128492014</span> · R. Ebuka Kitchen Ltd (Confirmed automatically on checkout).
+                Instant Transfer Account: <span className="font-mono font-bold">0128492014</span> · R. Ebuka Complete Kitchen Ltd (Questions or proof of payment: WhatsApp <span className="font-mono font-bold">09015930573</span>).
               </div>
             )}
 

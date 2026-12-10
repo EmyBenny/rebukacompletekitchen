@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { X, Bell, BellRing, Truck, Tag, Crown, CheckCheck } from 'lucide-react';
 import { AppNotification } from '../types';
 
@@ -19,16 +20,30 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   onMarkAllRead,
   onClose,
 }) => {
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1F1915]/45 backdrop-blur-xs">
-      <div
-        className="w-full max-w-md bg-[#FAF6F0] h-full flex flex-col shadow-2xl border-l border-[#E8DFD1]"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Push Notifications"
-      >
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <motion.button
+            type="button"
+            aria-label="Close notifications backdrop"
+            onClick={onClose}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-[#1F1915]/45 backdrop-blur-xs"
+          />
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="relative z-10 w-full max-w-md bg-[#FAF6F0] h-full flex flex-col shadow-2xl border-l border-[#E8DFD1]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Push Notifications"
+          >
         <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#EAE1D3]">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
@@ -142,7 +157,9 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
             })
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 };

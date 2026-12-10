@@ -14,7 +14,14 @@ export type DeliverySlot = 'express' | 'standard' | 'pickup';
 
 export type PaymentMethod = 'card' | 'transfer' | 'ussd' | 'cod';
 
-export type MainSection = 'home' | 'catalog' | 'deals' | 'tracking' | 'rewards' | 'profile';
+export type MainSection =
+  | 'home'
+  | 'catalog'
+  | 'deals'
+  | 'tracking'
+  | 'rewards'
+  | 'profile'
+  | 'admin';
 
 export interface ProductVariant {
   id: string;
@@ -120,4 +127,35 @@ export interface AppNotification {
   type: 'order' | 'deal' | 'loyalty';
   read: boolean;
   createdAtMs: number;
+}
+
+export type PosPaymentMethod = 'cash' | 'pos_card' | 'transfer';
+
+export interface PosCartItem {
+  productId: string;
+  variantId: string;
+  productName: string;
+  variantLabel: string;
+  unitPriceNgn: number;
+  quantity: number;
+  availableStock: number;
+}
+
+export interface PosSaleRecord {
+  id: string;
+  receiptNumber: string;
+  cashierUid: string;
+  cashierName: string;
+  customerName: string;
+  customerPhone: string;
+  paymentMethod: PosPaymentMethod;
+  items: OrderItemSnapshot[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  amountTendered?: number;
+  changeDue?: number;
+  note?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
 }
